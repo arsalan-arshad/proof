@@ -1,0 +1,48 @@
+"use server"
+
+import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
+import { hashPassword, verifyPassword } from "@/lib/auth/password"
+import { SESSION_COOKIE, sessionCookieOptions, signSession } from "@/lib/auth/session"
+import { prisma } from "@/lib/db"
+import { isEmail, normalizeEmail, safeNextPath } from "@/lib/validators"
+
+export type AuthState = { error: string }
+
+export async function signup(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const name = String(formData.get("name") ?? "").trim()
+  const email = normalizeEmail(String(formData.get("email") ?? ""))
+  const password = String(formData.get("password") ?? "")
+
+  if (name.length < 1 || name.length > 80) return { error: "Enter your name." }
+  if (!isEmail(email)) return { error: "Enter a valid email." }
+  if (password.length < 8) return { error: "Use at least 8 characters." }
+
+  const existing = await prisma.user.findUnique({ where: { email }, select: { id: true } })
+  if (existing) return { error: "An account with that email already exists." }
+
+  const user = await prisma.user.create({
+    data: { name, email, passwordHash: await hashPassword(password) },
+  })
+  const jar = await cookies()
+  jar.set(SESSION_COOKIE, await signSession(user.id), sessionCookieOptions)
+  redirect("/onboarding")
+}
+
+export async function login(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const email = normalizeEmail(String(formData.get("email") ?? ""))
+  const password = String(formData.get("password") ?? "")
+  const user = await prisma.user.findUnique({ where: { email } })
+  if (!user || !(await verifyPassword(password, user.passwordHash))) {
+    return { error: "Email or password is wrong." }
+  }
+  const jar = await cookies()
+  jar.set(SESSION_COOKIE, await signSession(user.id), sessionCookieOptions)
+  redirect(safeNextPath(formData.get("next")))
+}
+
+export async function logout() {
+  const jar = await cookies()
+  jar.delete(SESSION_COOKIE)
+  redirect("/")
+}
