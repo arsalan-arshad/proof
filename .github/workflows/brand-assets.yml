@@ -11,12 +11,16 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 jobs:
   render:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -27,13 +31,22 @@ jobs:
           npm install --no-save @resvg/resvg-js@2.6.2
           node scripts/render-brand-assets.mjs
       - name: Commit rendered assets
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
+          set +e
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add assets/social/*.png assets/icons public/og.png public/icon-512.png public/icon-192.png public/apple-icon.png public/favicon.ico src/app/icon.png src/app/apple-icon.png src/app/favicon.ico
+          git add assets/social/og.png assets/social/linkedin.png assets/icons/icon-512.png assets/icons/icon-192.png public/og.png public/icon-512.png public/icon-192.png public/apple-icon.png public/favicon.ico src/app/icon.png src/app/apple-icon.png src/app/favicon.ico
           if git diff --cached --quiet; then
             echo "Assets already current"
             exit 0
           fi
           git commit -m "Render social preview, icons, and favicon"
-          git push
+          git push origin HEAD:main > /tmp/push.txt 2>&1
+          code=$?
+          cat /tmp/push.txt
+          if [ "$code" -ne 0 ]; then
+            gh issue create --title "Could not push brand assets" --body-file /tmp/push.txt
+            exit "$code"
+          fi
