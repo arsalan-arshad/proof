@@ -1,0 +1,185 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  name         String
+  passwordHash String
+  createdAt    DateTime  @default(now())
+  companies    Company[]
+}
+
+model Company {
+  id          String   @id @default(cuid())
+  slug        String   @unique
+  name        String
+  pitch       String
+  logoUrl     String?  @db.Text
+  founderNote String?  @db.Text
+  emailGate   Boolean  @default(false)
+  isDemo      Boolean  @default(false)
+  eventApiKey String   @unique
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stripe        StripeConnection?
+  subscriptions StripeSubscription[]
+  invoices      StripeInvoice[]
+  events        UsageEvent[]
+  metrics       Metric[]
+  metricPoints  MetricPoint[]
+  questions     InvestorQuestion[]
+  messages      ChatMessage[]
+  views         PageView[]
+}
+
+model StripeConnection {
+  id           String    @id @default(cuid())
+  companyId    String    @unique
+  company      Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  mode         String
+  encryptedKey String?   @db.Text
+  keyLast4     String?
+  livemode     Boolean   @default(false)
+  lastSyncAt   DateTime?
+  lastError    String?   @db.Text
+  createdAt    DateTime  @default(now())
+}
+
+model StripeSubscription {
+  id                 String    @id @default(cuid())
+  companyId          String
+  company            Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  externalId         String
+  customerExternalId String
+  status             String
+  amountCents        Int
+  currency           String    @default("usd")
+  startedAt          DateTime
+  canceledAt         DateTime?
+  source             String
+  syncedAt           DateTime
+
+  @@unique([companyId, externalId])
+  @@index([companyId, status])
+}
+
+model StripeInvoice {
+  id          String   @id @default(cuid())
+  companyId   String
+  company     Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  externalId  String
+  amountCents Int
+  currency    String   @default("usd")
+  paidAt      DateTime
+  source      String
+  syncedAt    DateTime
+
+  @@unique([companyId, externalId])
+  @@index([companyId, paidAt])
+}
+
+model UsageEvent {
+  id         String   @id @default(cuid())
+  companyId  String
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  type       String
+  userId     String
+  occurredAt DateTime
+  source     String   @default("events")
+  createdAt  DateTime @default(now())
+
+  @@index([companyId, type, occurredAt])
+  @@index([companyId, userId, occurredAt])
+}
+
+model Metric {
+  id          String    @id @default(cuid())
+  companyId   String
+  company     Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  key         String
+  label       String
+  value       Float
+  unit        String
+  source      String
+  sourceLabel String
+  detail      String?
+  isPublic    Boolean   @default(true)
+  syncedAt    DateTime?
+  computedAt  DateTime  @default(now())
+
+  @@unique([companyId, key])
+}
+
+model MetricPoint {
+  id        String   @id @default(cuid())
+  companyId String
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  key       String
+  period    String
+  value     Float
+  source    String
+  syncedAt  DateTime?
+
+  @@unique([companyId, key, period])
+  @@index([companyId, key])
+}
+
+model PageView {
+  id            String   @id @default(cuid())
+  companyId     String
+  company       Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sessionId     String
+  email         String?
+  startedAt     DateTime @default(now())
+  lastSeenAt    DateTime @default(now())
+  durationSec   Int      @default(0)
+  questionCount Int      @default(0)
+
+  @@unique([companyId, sessionId])
+  @@index([companyId, lastSeenAt])
+}
+
+model InvestorQuestion {
+  id            String    @id @default(cuid())
+  companyId     String
+  company       Company   @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sessionId     String
+  visitorEmail  String?
+  question      String    @db.Text
+  status        String
+  agentAnswer   String?   @db.Text
+  founderAnswer String?   @db.Text
+  toolTrace     Json?
+  createdAt     DateTime  @default(now())
+  approvedAt    DateTime?
+  emailSentAt   DateTime?
+  emailError    String?
+  messages      ChatMessage[]
+
+  @@index([companyId, status, createdAt])
+  @@index([companyId, sessionId])
+}
+
+model ChatMessage {
+  id         String            @id @default(cuid())
+  companyId  String
+  company    Company           @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  sessionId  String
+  questionId String?
+  question   InvestorQuestion? @relation(fields: [questionId], references: [id], onDelete: SetNull)
+  role       String
+  content    String            @db.Text
+  createdAt  DateTime          @default(now())
+
+  @@index([companyId, sessionId, createdAt])
+}
