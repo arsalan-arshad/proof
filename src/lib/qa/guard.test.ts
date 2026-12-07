@@ -1,0 +1,195 @@
+import { describe, expect, it } from "vitest"
+import { FOUNDER_HANDOFF } from "@/lib/brand"
+import { answerDeterministically } from "@/lib/qa/deterministic"
+import { extractNumbers, guardAnswer, isGrounded } from "@/lib/qa/guard"
+import { executeTool } from "@/lib/qa/tools"
+import type { CompanyDataContext, ToolTraceEntry } from "@/lib/qa/types"
+
+const syncedAt = "2026-12-07T13:32:00.000Z"
+
+const ctx: CompanyDataContext = {
+  name: "Harbor",
+  pitch: "Invoicing and payouts for freelance studios.",
+  founderNote: "We sell to small studios.",
+  isDemo: true,
+  metrics: [
+    {
+      key: "mrr",
+      label: "MRR",
+      value: 24800,
+      unit: "currency",
+      source: "stripe",
+      sourceLabel: "Stripe",
+      syncedAt,
+      detail: null,
+      isPublic: true,
+    },
+    {
+      key: "churn_rate",
+      label: "Logo churn",
+      value: 3.2,
+      unit: "percent",
+      source: "stripe",
+      sourceLabel: "Stripe",
+      syncedAt,
+      detail: "Last 30 days",
+      isPublic: true,
+    },
+    {
+      key: "paying_customers",
+      label: "Paying customers",
+      value: 62,
+      unit: "count",
+      source: "stripe",
+      sourceLabel: "Stripe",
+      syncedAt,
+      detail: null,
+      isPublic: true,
+    },
+    {
+      key: "dau",
+      label: "DAU",
+      value: 86,
+      unit: "count",
+      source: "events",
+      sourceLabel: "events",
+      syncedAt,
+      detail: "Today, UTC",
+      isPublic: false,
+    },
+    {
+      key: "mau",
+      label: "MAU",
+      value: 410,
+      unit: "count",
+      source: "events",
+      sourceLabel: "events",
+      syncedAt,
+      detail: "Last 30 days",
+      isPublic: true,
+    },
+  ],
+  series: [
+    {
+      key: "mrr",
+      source: "stripe",
+      syncedAt,
+      points: [
+        { period: "2025-12", value: 12200 },
+        { period: "2026-12", value: 24800 },
+      ],
+    },
+  ],
+}
+
+function traceFor(question: string): ToolTraceEntry[] {
+  return answerDeterministically(question, ctx).toolTrace
+}
+
+describe("number extraction", () => {
+  it("reads currency, percents, and compact suffixes", () => {
+    expect(extractNumbers("MRR is $24,800")).toEqual([24800])
+    expect(extractNumbers("churn is 3.2%")).toEqual([3.2])
+    expect(extractNumbers("about 24.8k")).toEqual([24800])
+  })
+})
+
+describe("grounding", () => {
+  it("accepts a rounded form and a percent form of a ratio", () => {
+    expect(isGrounded(24800, [24800.4])).toBe(true)
+    expect(isGrounded(3.2, [0.032])).toBe(true)
+    expect(isGrounded(999999, [24800])).toBe(false)
+  })
+})
+
+describe("tool guard", () => {
+  it("rejects an answer that invents a metric", () => {
+    const result = guardAnswer("MRR is $99,999.", traceFor("What is your MRR?"))
+    expect(result.ok).toBe(false)
+    expect(result.forwarded).toBe(true)
+    expect(result.text).toContain(FOUNDER_HANDOFF)
+    expect(extractNumbers(result.text)).toEqual([])
+  })
+
+  it("does not let a timestamp year stand in for a metric", () => {
+    const result = guardAnswer("MRR is $2,026.", traceFor("What is your MRR?"))
+    expect(result.ok).toBe(false)
+  })
+
+  it("accepts numbers that the tools returned, including the sync timestamp", () => {
+    const answer = `MRR is $24,800. Synced ${syncedAt}.`
+    const result = guardAnswer(answer, traceFor("What is your MRR?"))
+    expect(result.ok).toBe(true)
+    expect(result.text).toBe(answer)
+  })
+
+  it("accepts the canonical timestamp and a detail phrase from the payload", () => {
+    const answer = "Logo churn is 3.2%. Last 30 days."
+    const result = guardAnswer(answer, traceFor("What is churn?"))
+    expect(result.ok).toBe(true)
+  })
+
+  it("refuses to treat the 30 in a window label as the metric value", () => {
+    const result = guardAnswer("Logo churn is 30%.", traceFor("What is churn?"))
+    expect(result.ok).toBe(false)
+  })
+
+  it("forces the founder handoff when no metric tool was called", () => {
+    const result = guardAnswer("The team is three people and the round is $4,000,000.", [
+      {
+        name: "forward_to_founder",
+        arguments: {},
+        result: { forwarded: true, reply: FOUNDER_HANDOFF },
+      },
+    ])
+    expect(result.text).toBe(FOUNDER_HANDOFF)
+    expect(result.forwarded).toBe(true)
+  })
+})
+
+describe("deterministic answers stay inside the tools", () => {
+  it("answers MRR from the tool value and passes the guard", () => {
+    const reply = answerDeterministically("What is your MRR, and how has it changed?", ctx)
+    const guarded = guardAnswer(reply.text, reply.toolTrace)
+    expect(guarded.ok).toBe(true)
+    expect(reply.text).toContain("$24,800")
+    expect(reply.text).toContain("$12,200")
+    expect(reply.text).toContain("2025-12")
+    expect(reply.text).toContain("Demo data from Stripe")
+    expect(reply.text).toContain("Synced 07 Dec 2026, 13:32 UTC")
+    expect(reply.text).not.toContain("T13:32")
+    expect(reply.forwarded).toBe(false)
+    expect(reply.text).not.toContain("86")
+  })
+
+  it("forwards valuation and team questions with no invented figures", () => {
+    for (const question of ["What's your valuation?", "Who is on the founding team?"]) {
+      const reply = answerDeterministically(question, ctx)
+      const guarded = guardAnswer(reply.text, reply.toolTrace)
+      expect(reply.text).toBe(FOUNDER_HANDOFF)
+      expect(reply.forwarded).toBe(true)
+      expect(guarded.ok).toBe(true)
+      expect(extractNumbers(guarded.text)).toEqual([])
+    }
+  })
+
+  it("answers the metric half of a mixed question and still forwards the rest", () => {
+    const reply = answerDeterministically("What is MRR and what valuation are you raising at?", ctx)
+    const guarded = guardAnswer(reply.text, reply.toolTrace)
+    expect(guarded.ok).toBe(true)
+    expect(reply.forwarded).toBe(true)
+    expect(reply.text).toContain("$24,800")
+    expect(reply.text).toContain(FOUNDER_HANDOFF)
+  })
+
+  it("does not reveal a private metric", () => {
+    const payload = executeTool("get_public_metrics", {}, ctx)
+    expect(JSON.stringify(payload)).not.toContain("86")
+    const hidden = executeTool("get_metric_series", { key: "dau" }, ctx)
+    expect(hidden).toEqual({ error: "That metric is not on the public page." })
+
+    const reply = answerDeterministically("What is your DAU?", ctx)
+    expect(reply.text).toBe(FOUNDER_HANDOFF)
+    expect(reply.text).not.toContain("86")
+  })
+})
