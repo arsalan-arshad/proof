@@ -128,7 +128,15 @@ The public page also refreshes on view, so a cron is not required for a single c
 
 ## Open source
 
-The public repo is [github.com/arsalan-arshad/proof](https://github.com/arsalan-arshad/proof). It is MIT licensed. `main` is protected: changes land through a pull request, and the branch cannot be deleted or force-pushed.
+The public repo is [github.com/arsalan-arshad/proof](https://github.com/arsalan-arshad/proof). It is MIT licensed.
+
+Protect `main` once from a `gh` session logged in as the repo owner. The Actions bot is not allowed to create rulesets:
+
+```bash
+gh api --method POST repos/arsalan-arshad/proof/rulesets --input .github/protect-main.json
+```
+
+That blocks deleting `main`, force-pushing it, and pushing commits that did not arrive through a pull request. The definition is `.github/protect-main.json`.
 
 Brand files:
 
