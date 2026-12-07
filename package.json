@@ -1,0 +1,61 @@
+{
+  "name": "proof",
+  "version": "0.1.0",
+  "private": true,
+  "license": "MIT",
+  "author": "Arsalan Arshad",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/arsalan-arshad/proof.git"
+  },
+  "scripts": {
+    "dev": "next dev --hostname 0.0.0.0 --port 3457",
+    "build": "prisma generate && next build",
+    "start": "next start --hostname 0.0.0.0 --port ${PORT:-3457}",
+    "lint": "eslint",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "brand": "node scripts/render-brand-assets.mjs",
+    "db:migrate": "prisma migrate dev",
+    "db:seed": "prisma db seed",
+    "postinstall": "prisma generate"
+  },
+  "prisma": {
+    "seed": "tsx prisma/seed.ts"
+  },
+  "dependencies": {
+    "@prisma/client": "^6.19.3",
+    "bcryptjs": "^3.0.3",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cn": "^0.5.2",
+    "jose": "^6.3.0",
+    "lucide-react": "^1.88.0",
+    "next": "15.5.29",
+    "prisma": "^6.19.3",
+    "radix-ui": "^1.8.3",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "recharts": "^3.11.3",
+    "shadcn": "^4.24.1",
+    "stripe": "^23.2.0",
+    "tailwind-merge": "^3.7.3",
+    "tw-animate-css": "^1.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/eslintrc": "^3",
+    "@resvg/resvg-js": "^2.6.2",
+    "@tailwindcss/postcss": "^4",
+    "@types/bcryptjs": "^2.4.6",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^9",
+    "eslint-config-next": "15.5.29",
+    "tailwindcss": "^4",
+    "tsx": "^4.23.15",
+    "typescript": "^5",
+    "vitest": "^3.2.7"
+  }
+}
