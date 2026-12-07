@@ -1,0 +1,39 @@
+name: Brand assets
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - assets/brand/**
+      - scripts/render-brand-assets.mjs
+      - .github/workflows/brand-assets.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install fonts
+        run: sudo apt-get update && sudo apt-get install -y fonts-liberation
+      - name: Render PNG and favicon
+        run: |
+          npm install --no-save @resvg/resvg-js@2.6.2
+          node scripts/render-brand-assets.mjs
+      - name: Commit rendered assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add assets/social/*.png assets/icons public/og.png public/icon-512.png public/icon-192.png public/apple-icon.png public/favicon.ico src/app/icon.png src/app/apple-icon.png src/app/favicon.ico
+          if git diff --cached --quiet; then
+            echo "Assets already current"
+            exit 0
+          fi
+          git commit -m "Render social preview, icons, and favicon"
+          git push
