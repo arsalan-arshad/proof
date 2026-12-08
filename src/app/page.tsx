@@ -34,11 +34,11 @@ export default async function HomePage() {
         <Link href="/" className="font-heading text-2xl tracking-tight">
           {PRODUCT_NAME}
         </Link>
-        <nav className="flex items-center gap-1 sm:gap-2">
+        <nav className="flex flex-wrap items-center justify-end gap-1 sm:gap-2">
           <Button variant="ghost" asChild>
             <Link href="/p/harbor">Demo</Link>
           </Button>
-          <Button variant="ghost" asChild className="hidden sm:inline-flex">
+          <Button variant="ghost" asChild className="px-2 sm:px-2.5">
             <Link href="/login">Log in</Link>
           </Button>
           <Button asChild className="h-9 px-3">
