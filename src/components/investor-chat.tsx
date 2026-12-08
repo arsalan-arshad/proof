@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { FOUNDER_HANDOFF } from "@/lib/brand"
 import type { ThreadMessage } from "@/lib/qa/ask"
+import { metricReplyLabel } from "@/lib/qa/labels"
+import { orderThreadMessages } from "@/lib/qa/thread"
 import { Button } from "@/components/ui/button"
 
 export function InvestorChat({ slug, initialMessages }: { slug: string; initialMessages: ThreadMessage[] }) {
@@ -42,7 +43,13 @@ export function InvestorChat({ slug, initialMessages }: { slug: string; initialM
     setPending(true)
     setMessages((current) => [
       ...current,
-      { id: `local-${Date.now()}`, role: "investor", content: text, createdAt: new Date().toISOString() },
+      {
+        id: `local-${Date.now()}`,
+        role: "investor",
+        content: text,
+        createdAt: new Date().toISOString(),
+        questionId: null,
+      },
     ])
     try {
       const response = await fetch("/api/ask", {
@@ -77,7 +84,7 @@ export function InvestorChat({ slug, initialMessages }: { slug: string; initialM
             Try MRR, revenue, paying customers, churn, signups, active users, or retention.
           </p>
         ) : null}
-        {messages.map((message) => (
+        {orderThreadMessages(messages).map((message) => (
           <MessageBubble key={message.id} message={message} />
         ))}
         {pending ? <p className="text-sm text-muted-foreground">Checking the live metrics…</p> : null}
@@ -112,8 +119,7 @@ function MessageBubble({ message }: { message: ThreadMessage }) {
     )
   }
   const fromFounder = message.role === "founder"
-  const handoff = message.content.trim() === FOUNDER_HANDOFF
-  const label = fromFounder ? "From the founder" : handoff ? "Sent to the founder" : "From the metrics"
+  const label = metricReplyLabel(message.role, message.content)
   return (
     <div className={`mr-6 rounded-lg px-3 py-2 text-sm ${fromFounder ? "bg-[#e5f3ec]" : "bg-secondary"}`}>
       <p className="mb-1 text-[11px] tracking-wide text-muted-foreground uppercase">

@@ -10,6 +10,7 @@ export type ThreadMessage = {
   role: string
   content: string
   createdAt: string
+  questionId: string | null
 }
 
 export async function listThread(companyId: string, sessionId: string): Promise<ThreadMessage[]> {
@@ -22,6 +23,7 @@ export async function listThread(companyId: string, sessionId: string): Promise<
     role: message.role,
     content: message.content,
     createdAt: message.createdAt.toISOString(),
+    questionId: message.questionId,
   }))
 }
 
