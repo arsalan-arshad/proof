@@ -9,6 +9,14 @@ const OUTSIDE_RE =
 const SERIES_RE =
   /\b(over time|history|historically|growth|trend|changed|change|chart|by month|last year|trajectory)\b/i
 
+/** Figures the page does not store. An overlapping word like "customers" must not answer these. */
+const UNSUPPORTED_METRIC_RE =
+  /\b(arr|annual recurring|nrr|net revenue retention|\bltv\b|\bcac\b|\barpu\b|\barpa\b|burn rate|runway|gross margin)\b/i
+
+/** A count of people who left, which is not the logo-churn rate. */
+const CHURN_COUNT_RE =
+  /\b(churned|churning)\b|\bhow many\b[^?.]{0,80}\bchurn|\bnumber of\b[^?.]{0,60}\bchurn|\bcustomers?\b[^?.]{0,40}\bchurn/i
+
 type RoutedMetric = {
   key: string
   pattern: RegExp
@@ -41,7 +49,17 @@ type SeriesPayload = {
   points: { period: string; value: number }[]
 }
 
+export function asksForChurnCount(question: string): boolean {
+  return CHURN_COUNT_RE.test(question) && !/\bchurn rate\b|\blogo churn\b/i.test(question)
+}
+
+export function asksForUnsupportedMetric(question: string): boolean {
+  return UNSUPPORTED_METRIC_RE.test(question) || asksForChurnCount(question)
+}
+
 export function routeQuestion(question: string): { keys: string[]; outside: boolean; series: boolean } {
+  const churnCount = asksForChurnCount(question)
+  const unsupported = asksForUnsupportedMetric(question)
   const keys: string[] = []
   for (const route of METRIC_ROUTES) {
     if (!route.pattern.test(question)) continue
@@ -52,16 +70,28 @@ export function routeQuestion(question: string): { keys: string[]; outside: bool
     ) {
       continue
     }
+    if (route.key === "mrr" && /\barr\b|annual recurring/i.test(question) && !/\bmrr\b/i.test(question)) {
+      continue
+    }
+    if (route.key === "churn_rate" && churnCount) continue
+    if (
+      route.key === "paying_customers" &&
+      churnCount &&
+      !/paying customers|\blogos\b/i.test(question)
+    ) {
+      continue
+    }
     if (route.key === "mau" && /\bdau\b|daily active|\bwau\b|weekly active/i.test(question) && !/\bmau\b|monthly active/i.test(question)) {
       if (/\bactive users\b/i.test(question)) keys.push(route.key)
       continue
     }
     keys.push(route.key)
   }
+  const unique = [...new Set(keys)]
   return {
-    keys: [...new Set(keys)],
-    outside: OUTSIDE_RE.test(question) || keys.length === 0,
-    series: SERIES_RE.test(question),
+    keys: unique,
+    outside: OUTSIDE_RE.test(question) || unsupported || unique.length === 0,
+    series: SERIES_RE.test(question) && unique.length > 0,
   }
 }
 

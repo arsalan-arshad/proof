@@ -28,6 +28,7 @@ function systemPrompt(): string {
     "Call get_public_metrics before answering any question about traction, revenue, customers, churn, signups, active users, or retention.",
     "Call get_metric_series when the question asks how a metric changed. Copy period strings and values from the tool result.",
     "Copy syncedAt timestamps exactly. Do not rephrase them.",
+    "If the question asks for a figure the tools do not return (ARR, NRR, LTV, CAC, burn, runway, or a count of customers who churned), call forward_to_founder. Do not answer those with MRR, paying customers, or logo churn.",
     `If the tools cannot answer (team, biography, valuation, fundraising, roadmap, hiring, security, named customers, contracts), call forward_to_founder.`,
     `If you did not retrieve a metric, the entire reply must be exactly: ${FOUNDER_HANDOFF}`,
     `If you can answer part of the question from metrics, state only those tool values, then include the sentence: ${FOUNDER_HANDOFF}`,
