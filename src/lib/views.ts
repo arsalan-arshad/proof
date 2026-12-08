@@ -1,6 +1,5 @@
 import { prisma } from "@/lib/db"
-
-const MAX_GAP_SEC = 45
+import { engagementSeconds } from "@/lib/views/engagement"
 
 export async function touchView(input: {
   companyId: string
@@ -28,8 +27,7 @@ export async function touchView(input: {
     return
   }
 
-  const gap = Math.round((now.getTime() - existing.lastSeenAt.getTime()) / 1000)
-  const add = input.question ? 0 : Math.min(Math.max(gap, 0), MAX_GAP_SEC)
+  const add = engagementSeconds(existing.lastSeenAt, now)
   await prisma.pageView.update({
     where: { id: existing.id },
     data: {

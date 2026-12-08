@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { FOUNDER_HANDOFF } from "@/lib/brand"
-import { answerDeterministically } from "@/lib/qa/deterministic"
+import { answerDeterministically, routeQuestion } from "@/lib/qa/deterministic"
+import { metricReplyLabel } from "@/lib/qa/labels"
 import { extractNumbers, guardAnswer, isGrounded } from "@/lib/qa/guard"
 import { executeTool } from "@/lib/qa/tools"
 import type { CompanyDataContext, ToolTraceEntry } from "@/lib/qa/types"
@@ -191,5 +192,54 @@ describe("deterministic answers stay inside the tools", () => {
     const reply = answerDeterministically("What is your DAU?", ctx)
     expect(reply.text).toBe(FOUNDER_HANDOFF)
     expect(reply.text).not.toContain("86")
+  })
+
+  it("does not answer a churn count with paying customers or the churn rate", () => {
+    const question = "How many customers churned last month?"
+    expect(routeQuestion(question).keys).toEqual([])
+    const reply = answerDeterministically(question, ctx)
+    expect(reply.text).toBe(FOUNDER_HANDOFF)
+    expect(reply.forwarded).toBe(true)
+    expect(reply.text).not.toContain("Paying customers")
+    expect(reply.text).not.toContain("62")
+    expect(reply.text).not.toContain("3.2%")
+  })
+
+  it("still answers logo churn and paying customers when those are the question", () => {
+    const churn = answerDeterministically("What's your churn rate?", ctx)
+    expect(churn.forwarded).toBe(false)
+    expect(churn.text).toContain("Logo churn")
+    expect(churn.text).toContain("3.2%")
+
+    const customers = answerDeterministically("How many paying customers do you have?", ctx)
+    expect(customers.forwarded).toBe(false)
+    expect(customers.text).toContain("Paying customers is 62")
+  })
+
+  it("forwards ARR and other metrics the page does not store", () => {
+    for (const question of ["What is ARR?", "What is your NRR and LTV?", "How much runway do you have?"]) {
+      const reply = answerDeterministically(question, ctx)
+      expect(reply.text).toBe(FOUNDER_HANDOFF)
+      expect(reply.forwarded).toBe(true)
+      expect(reply.text).not.toContain("$24,800")
+    }
+  })
+
+  it("answers MRR and forwards when the same question also asks for ARR", () => {
+    const reply = answerDeterministically("What is MRR and what's your ARR?", ctx)
+    expect(reply.forwarded).toBe(true)
+    expect(reply.text).toContain("$24,800")
+    expect(reply.text).toContain(FOUNDER_HANDOFF)
+    expect(reply.text).not.toMatch(/\bARR is\b/)
+  })
+})
+
+describe("chat labels", () => {
+  it("marks a mixed metric and founder handoff as partly sent", () => {
+    const content = `MRR is $24,800. ${FOUNDER_HANDOFF}`
+    expect(metricReplyLabel("agent", content)).toBe("Partly sent to the founder")
+    expect(metricReplyLabel("agent", FOUNDER_HANDOFF)).toBe("Sent to the founder")
+    expect(metricReplyLabel("agent", "MRR is $24,800.")).toBe("From the metrics")
+    expect(metricReplyLabel("founder", "We are raising at $8m.")).toBe("From the founder")
   })
 })

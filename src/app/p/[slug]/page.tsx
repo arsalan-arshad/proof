@@ -1,4 +1,5 @@
 import Link from "next/link"
+import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { cookies } from "next/headers"
 import { PRODUCT_NAME } from "@/lib/brand"
@@ -23,11 +24,29 @@ const CHARTS = [
   { key: "active_users", title: "Active users", parent: "mau", unit: "count" },
 ] as const
 
-export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }) {
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
   const { slug } = await params
   const company = await prisma.company.findUnique({ where: { slug }, select: { name: true, pitch: true } })
   if (!company) return { title: "Not found" }
-  return { title: company.name, description: company.pitch }
+  const path = `/p/${slug}`
+  return {
+    title: company.name,
+    description: company.pitch,
+    alternates: { canonical: path },
+    openGraph: {
+      title: company.name,
+      description: company.pitch,
+      url: path,
+      type: "website",
+      images: [{ url: `${path}/opengraph-image`, width: 1200, height: 630, alt: company.name }],
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: company.name,
+      description: company.pitch,
+      images: [`${path}/opengraph-image`],
+    },
+  }
 }
 
 export default async function ProofPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -42,9 +61,13 @@ export default async function ProofPage({ params }: { params: Promise<{ slug: st
   const isOwner = user?.id === company.ownerId
   const email = await gateEmailFor(slug)
 
+  const publishedCount = await prisma.metric.count({
+    where: { companyId: company.id, isPublic: true, syncedAt: { not: null } },
+  })
+
   if (company.emailGate && !email && !isOwner) {
     return (
-      <ProofFrame>
+      <ProofFrame verified={publishedCount > 0}>
         {company.isDemo ? <DemoBanner name={company.name} /> : null}
         <main className="mx-auto max-w-lg px-5 py-16">
           <CompanyHeading company={company} />
@@ -80,7 +103,7 @@ export default async function ProofPage({ params }: { params: Promise<{ slug: st
   const messages = sessionId ? await listThread(company.id, sessionId) : []
 
   return (
-    <ProofFrame>
+    <ProofFrame verified={visible.length > 0}>
       {full.isDemo ? <DemoBanner name={full.name} /> : null}
       {isOwner ? (
         <div className="border-b border-border bg-card">
@@ -103,7 +126,9 @@ export default async function ProofPage({ params }: { params: Promise<{ slug: st
           <section>
             <h2 className="text-xs tracking-[0.16em] text-muted-foreground uppercase">Metrics</h2>
             {visible.length === 0 ? (
-              <p className="mt-4 text-sm text-muted-foreground">No verified metrics are published yet.</p>
+              <p className="mt-4 max-w-xl text-sm leading-6 text-muted-foreground">
+                No metrics are public yet. This page will show figures after the founder publishes them from a connected source.
+              </p>
             ) : (
               <div className="mt-4 grid gap-3 sm:grid-cols-2">
                 {visible.map((metric) => (
@@ -114,8 +139,8 @@ export default async function ProofPage({ params }: { params: Promise<{ slug: st
                     </div>
                     <p className="mt-3 font-heading text-4xl tabular-nums">{formatMetricValue(metric.unit, metric.value)}</p>
                     <p className="mt-2 text-xs text-muted-foreground">
-                      {metric.detail ? `${metric.detail} · ` : ""}
                       Updated {metric.syncedAt ? formatTimestampUtc(metric.syncedAt) : "—"}
+                      {metric.detail ? ` · ${metric.detail}` : ""}
                     </p>
                   </article>
                 ))}
@@ -140,7 +165,7 @@ export default async function ProofPage({ params }: { params: Promise<{ slug: st
   )
 }
 
-function ProofFrame({ children }: { children: React.ReactNode }) {
+function ProofFrame({ verified, children }: { verified: boolean; children: React.ReactNode }) {
   return (
     <div className="min-h-screen">
       <header className="border-b border-border">
@@ -148,7 +173,11 @@ function ProofFrame({ children }: { children: React.ReactNode }) {
           <Link href="/" className="font-heading text-xl tracking-tight">
             {PRODUCT_NAME}
           </Link>
-          <span className="text-[11px] tracking-[0.16em] text-muted-foreground uppercase">Verified traction</span>
+          {verified ? (
+            <span className="text-[11px] tracking-[0.16em] text-muted-foreground uppercase">Verified traction</span>
+          ) : (
+            <span className="text-[11px] tracking-[0.16em] text-muted-foreground uppercase">No public metrics</span>
+          )}
         </div>
       </header>
       {children}
