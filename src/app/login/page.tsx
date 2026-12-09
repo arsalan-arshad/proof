@@ -25,11 +25,13 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       }
     >
       <LoginForm next={next} />
-      <div className="mt-8 rounded-lg bg-secondary px-3 py-3 text-sm">
-        <p className="font-medium">Sample founder</p>
-        <p className="mt-1 text-muted-foreground">maya@harbor.test</p>
-        <p className="text-muted-foreground">harbor-demo</p>
-      </div>
+      <p className="mt-8 text-sm text-muted-foreground">
+        Looking for the public demo? Open{" "}
+        <Link href="/p/harbor" className="text-foreground underline">
+          /p/harbor
+        </Link>
+        .
+      </p>
     </AuthShell>
   )
 }

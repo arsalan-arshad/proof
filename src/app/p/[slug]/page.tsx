@@ -189,7 +189,7 @@ function DemoBanner({ name }: { name: string }) {
   return (
     <div className="border-b border-[#e4d3a1] bg-[#f8efd4] text-[#6d4e09]">
       <p className="mx-auto max-w-6xl px-5 py-3 text-sm leading-6">
-        <strong>Demo data.</strong> {name}&apos;s figures were generated for this sample. They are not pulled from a live Stripe account.
+        <strong>Demo data.</strong> {name}&apos;s figures were generated for this sample. They are not pulled from a live Stripe account. Demo companies never send email. Founder login for this sample is on the private demo notes, not the public login page.
       </p>
     </div>
   )

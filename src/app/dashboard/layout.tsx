@@ -15,8 +15,8 @@ export default async function DashboardLayout({ children }: { children: React.Re
   })
 
   return (
-    <div className="min-h-screen md:grid md:grid-cols-[220px_minmax(0,1fr)]">
-      <aside className="border-b border-border bg-card md:min-h-screen md:border-r md:border-b-0">
+    <div className="min-h-screen overflow-x-hidden md:grid md:grid-cols-[220px_minmax(0,1fr)]">
+      <aside className="min-w-0 border-b border-border bg-card md:min-h-screen md:border-r md:border-b-0">
         <div className="flex items-center justify-between px-4 py-4">
           <Link href="/dashboard" className="font-heading text-2xl tracking-tight">
             {PRODUCT_NAME}
@@ -37,7 +37,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
           </form>
         </div>
       </aside>
-      <div>
+      <div className="min-w-0">
         <header className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
           <div className="min-w-0">
             <p className="truncate font-medium">{company.name}</p>
@@ -47,7 +47,7 @@ export default async function DashboardLayout({ children }: { children: React.Re
             <Link href={`/p/${company.slug}`}>View page</Link>
           </Button>
         </header>
-        <div className="px-5 py-6">{children}</div>
+        <div className="min-w-0 px-5 py-6">{children}</div>
       </div>
     </div>
   )

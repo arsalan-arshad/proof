@@ -16,8 +16,13 @@ async function main() {
   const passwordHash = await hashPassword("harbor-demo")
   const user = await prisma.user.upsert({
     where: { email: "maya@harbor.test" },
-    update: { name: "Maya Chen", passwordHash },
-    create: { email: "maya@harbor.test", name: "Maya Chen", passwordHash },
+    update: { name: "Maya Chen", passwordHash, emailVerifiedAt: new Date(), emailVerifyToken: null },
+    create: {
+      email: "maya@harbor.test",
+      name: "Maya Chen",
+      passwordHash,
+      emailVerifiedAt: new Date(),
+    },
   })
 
   const company = await prisma.company.upsert({
@@ -62,7 +67,7 @@ async function main() {
       {
         companyId: company.id,
         sessionId: ada,
-        email: "ada@northbridge.vc",
+        email: "ada@example.com",
         startedAt: ago(now, 40 * 60 * 1000),
         lastSeenAt: ago(now, 18 * 60 * 1000),
         durationSec: 420,
@@ -71,7 +76,7 @@ async function main() {
       {
         companyId: company.id,
         sessionId: jules,
-        email: "jules@kindling.capital",
+        email: "jules@example.com",
         startedAt: ago(now, 26 * 60 * 60 * 1000),
         lastSeenAt: ago(now, 25 * 60 * 60 * 1000),
         durationSec: 160,
@@ -80,7 +85,7 @@ async function main() {
       {
         companyId: company.id,
         sessionId: priya,
-        email: "priya@harborlight.vc",
+        email: "priya@example.com",
         startedAt: ago(now, 6 * 24 * 60 * 60 * 1000),
         lastSeenAt: ago(now, 6 * 24 * 60 * 60 * 1000 + 10 * 60 * 1000),
         durationSec: 240,
@@ -110,10 +115,11 @@ async function main() {
     data: {
       companyId: company.id,
       sessionId: ada,
-      visitorEmail: "ada@northbridge.vc",
+      visitorEmail: "ada@example.com",
       question: mrrQuestion,
       status: "agent",
       agentAnswer: guarded.text,
+      answerSource: "deterministic",
       toolTrace: mrr.toolTrace as object,
       createdAt: ago(now, 30 * 60 * 1000),
     },
@@ -144,10 +150,11 @@ async function main() {
     data: {
       companyId: company.id,
       sessionId: ada,
-      visitorEmail: "ada@northbridge.vc",
+      visitorEmail: "ada@example.com",
       question: intro,
       status: "pending",
       agentAnswer: "I'll ask the founder.",
+      answerSource: "deterministic",
       createdAt: ago(now, 22 * 60 * 1000),
     },
   })
@@ -177,10 +184,11 @@ async function main() {
     data: {
       companyId: company.id,
       sessionId: jules,
-      visitorEmail: "jules@kindling.capital",
+      visitorEmail: "jules@example.com",
       question: team,
       status: "pending",
       agentAnswer: "I'll ask the founder.",
+      answerSource: "deterministic",
       createdAt: ago(now, 25 * 60 * 60 * 1000),
     },
   })
@@ -211,14 +219,15 @@ async function main() {
     data: {
       companyId: company.id,
       sessionId: priya,
-      visitorEmail: "priya@harborlight.vc",
+      visitorEmail: "priya@example.com",
       question: soc,
       status: "approved",
       agentAnswer: "I'll ask the founder.",
+      answerSource: "deterministic",
       founderAnswer: socAnswer,
       createdAt: ago(now, 6 * 24 * 60 * 60 * 1000),
       approvedAt: ago(now, 5 * 24 * 60 * 60 * 1000),
-      emailError: "Email is not configured. Set RESEND_API_KEY and EMAIL_FROM.",
+      emailError: "Demo companies never send email.",
     },
   })
   await prisma.chatMessage.createMany({
