@@ -47,6 +47,7 @@ export async function askCompany(input: {
       question: input.question,
       status: reply.forwarded ? "pending" : "agent",
       agentAnswer: reply.text,
+      answerSource: reply.source,
       toolTrace: reply.toolTrace as Prisma.InputJsonValue,
       createdAt: now,
     },
