@@ -283,9 +283,30 @@ export function answerDeterministically(
           incompleteDelta = true
           continue
         }
+        const change = percentChange(baseline.value, metric.value)
         const sentence = changeSentence(metric, baseline, metric.value)
-        if (sentence) sentences.push(sentence)
-        else incompleteDelta = true
+        if (sentence && change !== null) {
+          toolTrace.push({
+            name: "compute_metric_change",
+            arguments: {
+              key: metric.key,
+              baselinePeriod: baseline.period,
+              baselineValue: baseline.value,
+              currentValue: metric.value,
+            },
+            result: {
+              key: metric.key,
+              baselinePeriod: baseline.period,
+              baselineValue: baseline.value,
+              currentValue: metric.value,
+              percentChange: change,
+              absPercentChange: Math.abs(change),
+            },
+          })
+          sentences.push(sentence)
+        } else {
+          incompleteDelta = true
+        }
       } else {
         const sentence = seriesSentence(series, metric.unit)
         if (sentence) sentences.push(sentence)
