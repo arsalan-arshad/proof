@@ -3,6 +3,7 @@
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
 import { hashPassword, verifyPassword } from "@/lib/auth/password"
+import { issueEmailVerification } from "@/lib/auth/verify-email"
 import { SESSION_COOKIE, sessionCookieOptions, signSession } from "@/lib/auth/session"
 import { prisma } from "@/lib/db"
 import { isEmail, normalizeEmail, safeNextPath } from "@/lib/validators"
@@ -24,9 +25,13 @@ export async function signup(_prev: AuthState, formData: FormData): Promise<Auth
   const user = await prisma.user.create({
     data: { name, email, passwordHash: await hashPassword(password) },
   })
+  const verification = await issueEmailVerification(user.id)
   const jar = await cookies()
   jar.set(SESSION_COOKIE, await signSession(user.id), sessionCookieOptions)
-  redirect("/onboarding")
+  if (!verification.ok) {
+    redirect(`/onboarding?verifyError=${encodeURIComponent(verification.reason)}`)
+  }
+  redirect("/onboarding?verify=sent")
 }
 
 export async function login(_prev: AuthState, formData: FormData): Promise<AuthState> {
@@ -45,4 +50,16 @@ export async function logout() {
   const jar = await cookies()
   jar.delete(SESSION_COOKIE)
   redirect("/")
+}
+
+export async function resendVerification(): Promise<void> {
+  const jar = await cookies()
+  const token = jar.get(SESSION_COOKIE)?.value
+  if (!token) redirect("/login")
+  const { readSessionToken } = await import("@/lib/auth/session")
+  const userId = await readSessionToken(token)
+  if (!userId) redirect("/login")
+  const result = await issueEmailVerification(userId)
+  if (!result.ok) redirect(`/dashboard/inbox?error=${encodeURIComponent(result.reason)}`)
+  redirect("/dashboard/inbox?verify=sent")
 }
