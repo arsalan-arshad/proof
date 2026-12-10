@@ -2,7 +2,7 @@
 
 import { useActionState } from "react"
 import Link from "next/link"
-import { login, signup, type AuthState } from "@/server/auth"
+import { deleteAccount, login, signup, type AuthState } from "@/server/auth"
 import { createCompany, unlockProof, updateProfile, connectStripe, type FormState } from "@/server/company"
 import { LogoField } from "@/components/logo-field"
 import { SubmitButton } from "@/components/submit-button"
@@ -127,6 +127,26 @@ export function GateForm({ slug }: { slug: string }) {
       <p className="text-xs text-muted-foreground">
         Already have an account? <Link href="/login" className="underline">Log in</Link>
       </p>
+    </form>
+  )
+}
+
+export function DeleteAccountForm({ companyName }: { companyName: string }) {
+  const [state, action] = useActionState(deleteAccount, initialAuth)
+  return (
+    <form action={action} className="space-y-4">
+      <p className="text-sm leading-6 text-muted-foreground">
+        Permanently deletes your founder account, {companyName}, metrics, questions, chat messages, and page views.
+        This cannot be undone.
+      </p>
+      <div className="space-y-2">
+        <Label htmlFor="confirmation">Type DELETE to confirm</Label>
+        <Input id="confirmation" name="confirmation" autoComplete="off" className="h-10" required />
+      </div>
+      {state.error ? <p className="text-sm text-destructive">{state.error}</p> : null}
+      <SubmitButton pendingLabel="Deleting…" variant="destructive">
+        Delete account
+      </SubmitButton>
     </form>
   )
 }
