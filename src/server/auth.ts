@@ -2,10 +2,13 @@
 
 import { cookies } from "next/headers"
 import { redirect } from "next/navigation"
+import { requireUser } from "@/lib/auth/current"
+import { isProtectedHarborAccount } from "@/lib/auth/harbor"
 import { hashPassword, verifyPassword } from "@/lib/auth/password"
 import { issueEmailVerification } from "@/lib/auth/verify-email"
 import { SESSION_COOKIE, sessionCookieOptions, signSession } from "@/lib/auth/session"
 import { prisma } from "@/lib/db"
+import { assertSameOriginMutation } from "@/lib/request-guard"
 import { isEmail, normalizeEmail, safeNextPath } from "@/lib/validators"
 
 export type AuthState = { error: string }
@@ -62,4 +65,24 @@ export async function resendVerification(): Promise<void> {
   const result = await issueEmailVerification(userId)
   if (!result.ok) redirect(`/dashboard/inbox?error=${encodeURIComponent(result.reason)}`)
   redirect("/dashboard/inbox?verify=sent")
+}
+
+export async function deleteAccount(_prev: AuthState, formData: FormData): Promise<AuthState> {
+  const origin = await assertSameOriginMutation()
+  if (!origin.ok) return { error: origin.reason }
+
+  const user = await requireUser()
+  if (isProtectedHarborAccount(user)) {
+    return { error: "The Harbor demo account cannot be deleted." }
+  }
+
+  const confirmation = String(formData.get("confirmation") ?? "").trim()
+  if (confirmation !== "DELETE") {
+    return { error: 'Type DELETE to confirm permanently removing this account.' }
+  }
+
+  await prisma.user.delete({ where: { id: user.id } })
+  const jar = await cookies()
+  jar.delete(SESSION_COOKIE)
+  redirect("/")
 }

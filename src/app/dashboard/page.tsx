@@ -1,6 +1,7 @@
 import Link from "next/link"
-import { ProfileForm } from "@/components/account-forms"
+import { DeleteAccountForm, ProfileForm } from "@/components/account-forms"
 import { requireCompany } from "@/lib/auth/current"
+import { isProtectedHarborAccount } from "@/lib/auth/harbor"
 import { prisma } from "@/lib/db"
 import { formatDuration, formatRelative, plural } from "@/lib/format"
 import { refreshCompanyMetrics } from "@/lib/metrics/refresh"
@@ -9,8 +10,9 @@ import { viewerHeat } from "@/lib/viewers"
 export const dynamic = "force-dynamic"
 
 export default async function DashboardPage() {
-  const { company } = await requireCompany()
+  const { user, company } = await requireCompany()
   await refreshCompanyMetrics(company.id)
+  const harborProtected = isProtectedHarborAccount(user)
   const now = new Date()
   const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000)
 
@@ -105,6 +107,19 @@ export default async function DashboardPage() {
         <div className="mt-4">
           <ProfileForm company={company} />
         </div>
+      </section>
+
+      <section className="max-w-xl border-t border-border pt-10">
+        <h2 className="font-heading text-2xl">Delete account</h2>
+        {harborProtected ? (
+          <p className="mt-2 text-sm text-muted-foreground">
+            The Harbor demo account is protected and cannot be deleted from the dashboard.
+          </p>
+        ) : (
+          <div className="mt-4">
+            <DeleteAccountForm companyName={company.name} />
+          </div>
+        )}
       </section>
     </div>
   )

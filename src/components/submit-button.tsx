@@ -10,7 +10,7 @@ export function SubmitButton({
 }: {
   children: React.ReactNode
   pendingLabel: string
-  variant?: "default" | "outline" | "secondary"
+  variant?: "default" | "outline" | "secondary" | "destructive"
 }) {
   const { pending } = useFormStatus()
   return (
