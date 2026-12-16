@@ -41,9 +41,12 @@ export default async function HomePage() {
           <Button variant="ghost" asChild className="px-2 sm:px-2.5">
             <Link href="/login">Log in</Link>
           </Button>
-          <Button asChild className="h-9 px-3">
-            <Link href="/signup">Create a page</Link>
-          </Button>
+          <div className="flex flex-col items-end gap-1">
+            <Button asChild className="h-9 px-3">
+              <Link href="/signup">Create a page</Link>
+            </Button>
+            <p className="text-xs text-muted-foreground">Free during beta. No credit card needed.</p>
+          </div>
         </nav>
       </header>
 
@@ -57,10 +60,13 @@ export default async function HomePage() {
             {PRODUCT_NAME} reads Stripe and your product events, then publishes a page an investor can open from a cold email.
             Questions are answered from that live data. If the data doesn&apos;t know, the question comes to you.
           </p>
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Button asChild className="h-10 px-4">
-              <Link href="/signup">Create your page</Link>
-            </Button>
+          <div className="mt-8 flex flex-wrap items-start gap-3">
+            <div className="flex flex-col gap-1">
+              <Button asChild className="h-10 px-4">
+                <Link href="/signup">Create your page</Link>
+              </Button>
+              <p className="text-sm text-muted-foreground">Free during beta. No credit card needed.</p>
+            </div>
             <Button asChild variant="outline" className="h-10 px-4">
               <Link href="/p/harbor">Open the Harbor demo</Link>
             </Button>
