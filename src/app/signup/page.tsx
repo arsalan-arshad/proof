@@ -23,6 +23,7 @@ export default async function SignupPage() {
         </>
       }
     >
+      <p className="mb-4 text-sm text-muted-foreground">Free during beta. No credit card needed.</p>
       <SignupForm />
     </AuthShell>
   )
